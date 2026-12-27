@@ -3,7 +3,10 @@ import { test } from "node:test";
 import { checkClaude, type Run } from "../src/doctor.ts";
 
 const fake = (auth: unknown): Run => async (args) =>
-  args[0] === "--version" ? "9.9.9 (Claude Code)\n" : JSON.stringify(auth);
+  ({
+  code: 0,
+  stdout: args[0] === "--version" ? "9.9.9 (Claude Code)\n" : JSON.stringify(auth),
+});
 const levels = async (run: Run, env = {}) => (await checkClaude(run, env)).map((c) => c.level);
 
 test("passes with a Claude plan login", async () => {
@@ -20,11 +23,15 @@ test("fails when Claude Code is missing", async () => {
   assert.match(checks[0]!.message, /not installed/);
 });
 
+test("fails when Claude Code cannot start", async () => {
+  const checks = await checkClaude(async () => ({ code: 1, stdout: "" }), {});
+  assert.deepEqual(checks.map((c) => c.level), ["fail"]);
+  assert.match(checks[0]!.message, /did not start/);
+});
+
 test("fails when logged out, even though the status command exits non-zero", async () => {
-  const run: Run = async (args) => {
-    if (args[0] === "--version") return "9.9.9";
-    throw Object.assign(new Error("exit 1"), { code: 1, stdout: '{"loggedIn":false}' });
-  };
+  const run: Run = async (args) =>
+    args[0] === "--version" ? { code: 0, stdout: "9.9.9" } : { code: 1, stdout: '{"loggedIn":false}' };
   assert.deepEqual(await levels(run), ["ok", "fail"]);
 });
 
