@@ -2,7 +2,13 @@
 
 A menu of ready-made agents for daily tasks, powered by your own [Claude Code](https://claude.com/claude-code).
 
-> **Status:** early development. The menu, startup checks and voice profile work; the first agent, a Medium article writer, is next.
+> **Status:** early development. Agents work, but creating the Medium draft for you is still to come.
+
+## Agents
+
+| Agent | What it does |
+|---|---|
+| [Medium writer](agents/medium-writer/README.md) | Turns your idea, outline and notes into a Medium article in your voice |
 
 ## Requirements
 
@@ -39,7 +45,7 @@ Your writing and profile stay in `~/.claude-agents-cli/voice`, outside this repo
 
 ## Add an agent
 
-Each folder in `agents/` is one agent, and appears in the menu automatically. It needs an `agent.json`:
+Each folder in `agents/` is one agent, and appears in the menu automatically. For now, every agent writes an article. It needs a `write.md` with the writing instructions, and an `agent.json`:
 
 ```json
 {

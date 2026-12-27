@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import * as p from "@clack/prompts";
 import { checkClaude, type Check } from "./doctor.ts";
 import { loadAgents } from "./registry.ts";
+import { runAgent } from "./run-agent.ts";
 import { VoiceStore } from "./voice.ts";
 import { offerVoiceSetup, voiceMenu } from "./voice-setup.ts";
 
@@ -59,7 +60,8 @@ async function voice(): Promise<number> {
 
 async function menu(): Promise<number> {
   if (!(await start())) return 1;
-  await offerVoiceSetup(new VoiceStore());
+  const store = new VoiceStore();
+  await offerVoiceSetup(store);
 
   const { agents, problems } = await loadAgents(AGENTS_DIR);
   for (const problem of problems) p.log.warn(`Skipped ${problem}`);
@@ -76,8 +78,7 @@ async function menu(): Promise<number> {
     p.cancel("Cancelled.");
     return 0;
   }
-  p.outro(`${name} cannot be run yet.`);
-  return 0;
+  return runAgent(agents.find((agent) => agent.name === name)!, store);
 }
 
 async function main(): Promise<number> {
