@@ -29,7 +29,8 @@
     "@clack/prompts": "^1.9.0",
     "@mozilla/readability": "^0.6.0",
     "cross-spawn": "^8.0.0",
-    "linkedom": "^0.18.15"
+    "linkedom": "^0.18.15",
+    "marked": "^18.4.4"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
