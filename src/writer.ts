@@ -27,6 +27,8 @@ export interface Brief {
   voice?: Voice;
   /** Rules learned from the author's feedback. */
   lessons?: string[];
+  /** Suggestions from Medium stats the author chose to use. */
+  insights?: string[];
 }
 
 export interface Article {
@@ -103,6 +105,13 @@ ${brief.voice.profile}
 These are pieces the author wrote. Learn the rhythm and word choice from them. Do not reuse their sentences, facts or stories.
 
 ${pickSamples(brief.voice.samples, brief.voice.published).map((s) => wrap("sample", s)).join("\n\n")}`);
+  }
+  if (brief.insights?.length) {
+    parts.push(`# What has worked on Medium
+
+The author chose these from their stats. Use them for the title, opening, topics, length and structure, where they suit this article. The author's voice, lessons and requested length come first.
+
+${brief.insights.map((insight) => `- ${insight}`).join("\n")}`);
   }
   if (brief.lessons?.length) {
     parts.push(`# Lessons from earlier articles

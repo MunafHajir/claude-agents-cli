@@ -5,7 +5,9 @@ import * as p from "@clack/prompts";
 import { checkClaude, type Check } from "./doctor.ts";
 import { loadAgents } from "./registry.ts";
 import { ArticleStore } from "./articles.ts";
-import { giveFeedback, manageLessons } from "./feedback.ts";
+import { giveFeedback, localDate, manageLessons } from "./feedback.ts";
+import { dueCheckpoint } from "./stats.ts";
+import { statsScreen } from "./stats-screen.ts";
 import { runAgent } from "./run-agent.ts";
 import { dataDir, VoiceStore } from "./voice.ts";
 import { offerVoiceSetup, voiceMenu } from "./voice-setup.ts";
@@ -17,6 +19,7 @@ const HELP = `Usage: agents [command]
   agents          Choose an agent from the menu
   agents list     List the available agents
   agents feedback Say what you changed in an article, so it learns
+  agents stats    Enter Medium stats and see what works
   agents lessons  See or remove what it has learned
   agents voice    Create or update your voice profile
   agents doctor   Check that Claude Code is ready
@@ -74,21 +77,27 @@ async function menu(): Promise<number> {
     return 0;
   }
 
-  const waiting = (await new ArticleStore(root).awaitingFeedback()).length;
-  const FEEDBACK = " feedback"; // The space keeps it apart from any folder name.
+  const articles = await new ArticleStore(root).all();
+  const waiting = articles.filter((article) => !article.feedback).length;
+  const today = localDate(new Date());
+  const due = articles.filter((article) => dueCheckpoint(article, today)).length;
+  // The leading spaces keep these apart from any folder name.
+  const FEEDBACK = " feedback";
+  const STATS = " stats";
   const name = await p.select({
     message: "What do you want to do?",
     options: [
       ...agents.map((a) => ({ value: a.name, label: a.title, hint: a.description })),
       ...(waiting > 0 ? [{ value: FEEDBACK, label: "Give feedback on an article", hint: `${waiting} waiting` }] : []),
+      ...(due > 0 ? [{ value: STATS, label: "Enter Medium stats", hint: `${due} due` }] : []),
     ],
   });
   if (p.isCancel(name)) {
     p.cancel("Cancelled.");
     return 0;
   }
-  if (name === FEEDBACK) {
-    await giveFeedback(root);
+  if (name === FEEDBACK || name === STATS) {
+    await (name === STATS ? statsScreen(root) : giveFeedback(root));
     p.outro("Done.");
     return 0;
   }
@@ -122,6 +131,8 @@ async function main(): Promise<number> {
       return screen(() => voiceMenu(new VoiceStore()));
     case "feedback":
       return screen(() => giveFeedback(dataDir()));
+    case "stats":
+      return screen(() => statsScreen(dataDir()));
     case "lessons":
       return screen(() => manageLessons(dataDir()));
     case "doctor":

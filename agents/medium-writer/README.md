@@ -7,6 +7,7 @@ Turns your idea, outline and notes into a Medium article that sounds like you.
 3. Read the article, then approve it or ask for changes.
 4. Paste it into Medium, edit and publish it yourself.
 5. Run `agents feedback` to teach it what you changed.
+6. Enter its Medium stats when the menu asks, about 7 and 30 days later.
 
 It does not make up facts, quotes or stories. Gaps are marked `[TODO: ...]`, and suggested pictures `[IMAGE: ...]`. Check the article yourself before publishing.
 

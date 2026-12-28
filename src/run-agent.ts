@@ -5,6 +5,7 @@ import { ArticleStore } from "./articles.ts";
 import { askClaude } from "./claude.ts";
 import { LessonStore } from "./lessons.ts";
 import type { Agent, AgentInput } from "./registry.ts";
+import { InsightStore } from "./stats.ts";
 import { countWords, readTexts, VoiceStore } from "./voice.ts";
 import { expandPath } from "./voice-setup.ts";
 import {
@@ -22,6 +23,8 @@ export async function runAgent(agent: Agent, root: string): Promise<number> {
   const store = new VoiceStore(root);
   const lessons = await new LessonStore(root).all();
   if (lessons.length > 0) brief.lessons = lessons.map((lesson) => lesson.rule);
+  const insights = await new InsightStore(root).all();
+  if (insights.length > 0) brief.insights = insights;
   const profile = await store.profile();
   if (profile) brief.voice = { profile, samples: await store.samples(), published: await store.published() };
   else p.log.info("No voice profile yet, so this will use a neutral voice. Run `agents voice` to add one.");
