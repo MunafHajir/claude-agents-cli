@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 import * as p from "@clack/prompts";
 import { checkClaude, type Check } from "./doctor.ts";
 import { loadAgents } from "./registry.ts";
+import { runAgent } from "./run-agent.ts";
+import { VoiceStore } from "./voice.ts";
+import { offerVoiceSetup, voiceMenu } from "./voice-setup.ts";
 
 const AGENTS_DIR = fileURLToPath(new URL("../agents", import.meta.url));
 
@@ -11,6 +14,7 @@ const HELP = `Usage: agents [command]
 
   agents          Choose an agent from the menu
   agents list     List the available agents
+  agents voice    Create or update your voice profile
   agents doctor   Check that Claude Code is ready
 
 Options:
@@ -33,17 +37,31 @@ async function list(): Promise<number> {
   return problems.length > 0 ? 1 : 0;
 }
 
-async function menu(): Promise<number> {
+/** Opens the interactive screen. Returns false if it cannot continue. */
+async function start(): Promise<boolean> {
   if (!process.stdin.isTTY) {
-    console.error("The menu needs an interactive terminal. See `agents --help`.");
-    return 1;
+    console.error("This needs an interactive terminal. See `agents --help`.");
+    return false;
   }
   p.intro("claude-agents-cli");
   const spinner = p.spinner();
   spinner.start("Checking Claude Code");
   const checks = await checkClaude();
   spinner.stop("Checked Claude Code");
-  if (!report(checks.filter((check) => check.level !== "ok"))) return 1;
+  return report(checks.filter((check) => check.level !== "ok"));
+}
+
+async function voice(): Promise<number> {
+  if (!(await start())) return 1;
+  await voiceMenu(new VoiceStore());
+  p.outro("Done.");
+  return 0;
+}
+
+async function menu(): Promise<number> {
+  if (!(await start())) return 1;
+  const store = new VoiceStore();
+  await offerVoiceSetup(store);
 
   const { agents, problems } = await loadAgents(AGENTS_DIR);
   for (const problem of problems) p.log.warn(`Skipped ${problem}`);
@@ -60,8 +78,7 @@ async function menu(): Promise<number> {
     p.cancel("Cancelled.");
     return 0;
   }
-  p.outro(`${name} cannot be run yet.`);
-  return 0;
+  return runAgent(agents.find((agent) => agent.name === name)!, store);
 }
 
 async function main(): Promise<number> {
@@ -87,6 +104,8 @@ async function main(): Promise<number> {
       return menu();
     case "list":
       return list();
+    case "voice":
+      return voice();
     case "doctor":
       return report(await checkClaude()) ? 0 : 1;
     default:

@@ -1,20 +1,11 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
+import { runClaude, type ClaudeResult } from "./claude.ts";
 
 export interface Check {
   level: "ok" | "warn" | "fail";
   message: string;
 }
 
-export type Run = (args: string[]) => Promise<string>;
-
-/** Runs the user's own Claude Code. Rejects when it is missing or exits non-zero. */
-export const runClaude: Run = async (args) => {
-  const { stdout } = await execFileAsync("claude", args, { timeout: 30_000, windowsHide: true });
-  return stdout;
-};
+export type Run = (args: string[]) => Promise<ClaudeResult>;
 
 /**
  * Checks that Claude Code is ready. Only the login state and method are read
@@ -29,8 +20,9 @@ export async function checkClaude(
     run(["auth", "status", "--json"]),
   ]);
 
-  if (version.status === "rejected") {
-    const missing = (version.reason as NodeJS.ErrnoException)?.code === "ENOENT";
+  if (version.status === "rejected" || version.value.code !== 0) {
+    const missing =
+      version.status === "rejected" && (version.reason as NodeJS.ErrnoException)?.code === "ENOENT";
     return [
       {
         level: "fail",
@@ -41,7 +33,7 @@ export async function checkClaude(
     ];
   }
 
-  const checks: Check[] = [{ level: "ok", message: version.value.trim() }];
+  const checks: Check[] = [{ level: "ok", message: version.value.stdout.trim() }];
   const status = readAuth(auth);
 
   if (status === undefined) {
@@ -71,12 +63,12 @@ export async function checkClaude(
 }
 
 function readAuth(
-  result: PromiseSettledResult<string>,
+  result: PromiseSettledResult<ClaudeResult>,
 ): { loggedIn: boolean; method: unknown } | undefined {
-  // `claude auth status` exits non-zero when logged out but still prints JSON.
-  const output = result.status === "fulfilled" ? result.value : result.reason?.stdout;
+  if (result.status === "rejected") return undefined;
   try {
-    const data = JSON.parse(output);
+    // The exit code is ignored: it is non-zero when logged out, with JSON still printed.
+    const data = JSON.parse(result.value.stdout);
     if (typeof data.loggedIn !== "boolean") return undefined;
     return { loggedIn: data.loggedIn, method: data.authMethod };
   } catch {

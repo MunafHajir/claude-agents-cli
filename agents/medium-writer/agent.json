@@ -1,0 +1,12 @@
+{
+  "name": "medium-writer",
+  "title": "Medium writer",
+  "description": "Turns your idea, outline and notes into a Medium article in your voice",
+  "inputs": [
+    { "id": "idea", "label": "Your idea, in a sentence or two", "type": "text", "required": true },
+    { "id": "outline", "label": "Your outline", "type": "content", "required": false },
+    { "id": "notes", "label": "Your notes, examples and opinions", "type": "content", "required": false },
+    { "id": "audience", "label": "Who is it for?", "type": "text", "required": false, "default": "General readers" },
+    { "id": "length", "label": "How long?", "type": "text", "required": false, "default": "About 1,000 words" }
+  ]
+}
