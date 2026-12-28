@@ -5,6 +5,7 @@ import { extname, join, resolve } from "node:path";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import type { Ask } from "./claude.ts";
+import { wrap } from "./prompt-text.ts";
 
 const TEXT_FILES = new Set([".md", ".markdown", ".txt"]);
 const MAX_SAMPLE_CHARS = 20_000;
@@ -25,24 +26,42 @@ export interface Profile {
 export class VoiceStore {
   readonly samplesDir: string;
   readonly profilePath: string;
+  private readonly publishedDir: string;
   private readonly dir: string;
   private readonly skippedPath: string;
 
   constructor(root: string = dataDir()) {
     this.dir = join(root, "voice");
     this.samplesDir = join(this.dir, "samples");
+    this.publishedDir = join(this.dir, "published");
     this.profilePath = join(this.dir, "profile.md");
     this.skippedPath = join(this.dir, "setup-skipped");
   }
 
   /** Saves new samples and returns how many were not already there. */
   async addSamples(texts: string[]): Promise<number> {
-    await mkdir(this.samplesDir, { recursive: true, mode: 0o700 });
+    return this.add(this.samplesDir, texts);
+  }
+
+  /**
+   * Articles drafted by Claude and edited by the author. Kept apart from the
+   * author's own writing, so they can never crowd it out.
+   */
+  async addPublished(text: string): Promise<void> {
+    await this.add(this.publishedDir, [text]);
+  }
+
+  async published(): Promise<string[]> {
+    return (await exists(this.publishedDir)) ? readTexts(this.publishedDir) : [];
+  }
+
+  private async add(dir: string, texts: string[]): Promise<number> {
+    await mkdir(dir, { recursive: true, mode: 0o700 });
     let added = 0;
     for (const text of texts.map((t) => t.trim()).filter(Boolean)) {
       const name = createHash("sha256").update(text).digest("hex").slice(0, 16);
       try {
-        await writeFile(join(this.samplesDir, `${name}.md`), text, { flag: "wx", mode: 0o600 });
+        await writeFile(join(dir, `${name}.md`), text, { flag: "wx", mode: 0o600 });
         added++;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -159,11 +178,10 @@ export function profilePrompt(samples: string[], revision?: Revision): string {
   let left = MAX_TOTAL_CHARS;
   const blocks: string[] = [];
   for (const sample of samples) {
-    // Keeps a sample from closing its own tag and posing as instructions.
-    const text = sample.slice(0, Math.min(MAX_SAMPLE_CHARS, left)).replace(/<(?=\/?sample\b)/gi, "&lt;");
+    const text = sample.slice(0, Math.min(MAX_SAMPLE_CHARS, left));
     if (!text) break;
     left -= text.length;
-    blocks.push(`<sample>\n${text}\n</sample>`);
+    blocks.push(wrap("sample", text));
   }
 
   const parts = [

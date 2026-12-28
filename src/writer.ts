@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Marked } from "marked";
 import type { Ask } from "./claude.ts";
+import { wrap } from "./prompt-text.ts";
 
 const MAX_QUESTIONS = 3;
 const MAX_VOICE_SAMPLES = 3;
@@ -15,6 +16,8 @@ export interface Answer {
 export interface Voice {
   profile: string;
   samples: string[];
+  /** Earlier articles the author edited and rated highly. */
+  published: string[];
 }
 
 export interface Brief {
@@ -22,6 +25,10 @@ export interface Brief {
   instructions: string;
   answers: Answer[];
   voice?: Voice;
+  /** Rules learned from the author's feedback. */
+  lessons?: string[];
+  /** Suggestions from Medium stats the author chose to use. */
+  insights?: string[];
 }
 
 export interface Article {
@@ -72,12 +79,18 @@ Do not write the article. List the questions whose answers would improve it most
   return questions.map((q) => q.trim()).filter(Boolean).slice(0, MAX_QUESTIONS);
 }
 
-/** Longer pieces show more of the author's voice in an article. */
-export function pickSamples(samples: string[]): string[] {
-  return [...samples]
-    .sort((a, b) => b.length - a.length)
+/**
+ * Longer pieces show more of the author's voice in an article. At most one is
+ * a published article, unless there is too little of the author's own writing.
+ */
+export function pickSamples(samples: string[], published: string[] = []): string[] {
+  const longest = (texts: string[]) => [...texts].sort((a, b) => b.length - a.length);
+  const own = longest(samples);
+  const edited = longest(published);
+  const ownCount = Math.max(MAX_VOICE_SAMPLES - edited.length, MAX_VOICE_SAMPLES - 1);
+  return [...own.slice(0, ownCount), ...edited]
     .slice(0, MAX_VOICE_SAMPLES)
-    .map((sample) => sample.slice(0, MAX_VOICE_SAMPLE_CHARS).replace(/<(?=\/?sample\b)/gi, "&lt;"));
+    .map((sample) => sample.slice(0, MAX_VOICE_SAMPLE_CHARS));
 }
 
 export function articlePrompt(brief: Brief, revision?: { previous: Article; feedback: string }): string {
@@ -91,7 +104,21 @@ ${brief.voice.profile}
 
 These are pieces the author wrote. Learn the rhythm and word choice from them. Do not reuse their sentences, facts or stories.
 
-${pickSamples(brief.voice.samples).map((s) => `<sample>\n${s}\n</sample>`).join("\n\n")}`);
+${pickSamples(brief.voice.samples, brief.voice.published).map((s) => wrap("sample", s)).join("\n\n")}`);
+  }
+  if (brief.insights?.length) {
+    parts.push(`# What has worked on Medium
+
+The author chose these from their stats. Use them for the title, opening, topics, length and structure, where they suit this article. The author's voice, lessons and requested length come first.
+
+${brief.insights.map((insight) => `- ${insight}`).join("\n")}`);
+  }
+  if (brief.lessons?.length) {
+    parts.push(`# Lessons from earlier articles
+
+The author approved these after reading earlier drafts. Where they conflict with the voice or style advice above, follow the lessons. The rules about facts and format still apply.
+
+${brief.lessons.map((lesson) => `- ${lesson}`).join("\n")}`);
   }
   parts.push(`# What the author gave\n\n${describe(brief.answers)}`);
   if (revision) {
