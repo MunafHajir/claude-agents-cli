@@ -2,7 +2,7 @@
 
 A menu of ready-made agents for daily tasks, powered by your own [Claude Code](https://claude.com/claude-code).
 
-> **Status:** early development. Agents work, but creating the Medium draft for you is still to come.
+> **Status:** early development. It writes and learns from your feedback. Learning from Medium stats is next.
 
 ## Agents
 
@@ -34,6 +34,8 @@ To run it as `agents` from any folder, also run `npm link`.
 |---|---|
 | `agents` | Choose an agent from the menu |
 | `agents list` | List the available agents |
+| `agents feedback` | Say what you changed in an article, so it learns |
+| `agents lessons` | See or remove what it has learned |
 | `agents voice` | Create or update your voice profile |
 | `agents doctor` | Check that Claude Code is ready |
 
@@ -42,6 +44,12 @@ To run it as `agents` from any folder, also run `npm link`.
 Agents that write can match how you write. On first run, or with `agents voice`, add a few pieces you wrote yourself: `.md` or `.txt` files, pasted text such as LinkedIn posts, or public blog links. Claude describes your style, and you approve or correct it before it is saved.
 
 Your writing and profile stay in `~/.claude-agents-cli/voice`, outside this repo. The text is sent to Claude when a profile is built. To remove it all, delete that folder. Set `CLAUDE_AGENTS_HOME` to keep it somewhere else.
+
+## Learning from feedback
+
+After you publish, run `agents feedback`. Paste your final version, score how much the draft sounded like you, and say what felt wrong. Claude compares the two and suggests lessons, such as "End on the last point, without a summary". Only the ones you approve are saved, and every later article follows them.
+
+If you scored the draft 4 or 5, your final version is also kept as a writing sample. Lower-scored ones are not, because they would teach it a voice you said was not yours. Articles, lessons and scores stay in `~/.claude-agents-cli`.
 
 ## Add an agent
 

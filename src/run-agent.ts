@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
+import { ArticleStore } from "./articles.ts";
 import { askClaude } from "./claude.ts";
+import { LessonStore } from "./lessons.ts";
 import type { Agent, AgentInput } from "./registry.ts";
-import { countWords, dataDir, readTexts, type VoiceStore } from "./voice.ts";
+import { countWords, readTexts, VoiceStore } from "./voice.ts";
 import { expandPath } from "./voice-setup.ts";
 import {
   findQuestions, findTodos, saveArticle, writeArticle,
@@ -11,14 +13,17 @@ import {
 } from "./writer.ts";
 
 /** Runs a writing agent from first question to approved article. Returns an exit code. */
-export async function runAgent(agent: Agent, store: VoiceStore): Promise<number> {
+export async function runAgent(agent: Agent, root: string): Promise<number> {
   const instructions = await readFile(join(agent.dir, "write.md"), "utf8");
   const answers = await collectAnswers(agent.inputs);
   if (!answers) return cancelled();
 
   const brief: Brief = { instructions, answers };
+  const store = new VoiceStore(root);
+  const lessons = await new LessonStore(root).all();
+  if (lessons.length > 0) brief.lessons = lessons.map((lesson) => lesson.rule);
   const profile = await store.profile();
-  if (profile) brief.voice = { profile, samples: await store.samples() };
+  if (profile) brief.voice = { profile, samples: await store.samples(), published: await store.published() };
   else p.log.info("No voice profile yet, so this will use a neutral voice. Run `agents voice` to add one.");
 
   // Questions only improve the article, so a failure here does not stop it.
@@ -32,13 +37,18 @@ export async function runAgent(agent: Agent, store: VoiceStore): Promise<number>
   let article: Article | undefined;
   let saved: SavedArticle | undefined;
   let feedback: string | undefined;
+  const articles = new ArticleStore(root);
+  const requests: string[] = [];
+  const createdAt = new Date().toISOString();
   while (true) {
     if (!article || feedback) {
       const revision = article && feedback ? { previous: article, feedback } : undefined;
       const next = await wait("Writing", "Article written", () => writeArticle(brief, askClaude, revision));
       if (next) {
         article = next;
-        saved = await saveArticle(join(dataDir(), "drafts"), article, saved);
+        saved = await saveArticle(join(root, "drafts"), article, saved);
+        if (revision) requests.push(revision.feedback);
+        await articles.save({ id: ArticleStore.idFor(saved), createdAt, draft: article, requests, files: saved });
       } else {
         const retry = await p.confirm({ message: "Try again?" });
         if (p.isCancel(retry) || !retry) {
@@ -76,7 +86,7 @@ export async function runAgent(agent: Agent, store: VoiceStore): Promise<number>
       if (!p.isCancel(reply)) feedback = reply;
     }
     if (action === "approve") {
-      p.outro(`To publish, open this file, copy everything, and paste it into a new Medium story:\n   ${saved!.html}`);
+      p.outro(`To publish, open this file, copy everything, and paste it into a new Medium story:\n   ${saved!.html}\n\nAfter publishing, come back and choose "Give feedback on an article", so the next one sounds more like you.`);
       return 0;
     }
   }

@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 import * as p from "@clack/prompts";
 import { checkClaude, type Check } from "./doctor.ts";
 import { loadAgents } from "./registry.ts";
+import { ArticleStore } from "./articles.ts";
+import { giveFeedback, manageLessons } from "./feedback.ts";
 import { runAgent } from "./run-agent.ts";
-import { VoiceStore } from "./voice.ts";
+import { dataDir, VoiceStore } from "./voice.ts";
 import { offerVoiceSetup, voiceMenu } from "./voice-setup.ts";
 
 const AGENTS_DIR = fileURLToPath(new URL("../agents", import.meta.url));
@@ -14,6 +16,8 @@ const HELP = `Usage: agents [command]
 
   agents          Choose an agent from the menu
   agents list     List the available agents
+  agents feedback Say what you changed in an article, so it learns
+  agents lessons  See or remove what it has learned
   agents voice    Create or update your voice profile
   agents doctor   Check that Claude Code is ready
 
@@ -51,17 +55,17 @@ async function start(): Promise<boolean> {
   return report(checks.filter((check) => check.level !== "ok"));
 }
 
-async function voice(): Promise<number> {
+async function screen(show: () => Promise<void>): Promise<number> {
   if (!(await start())) return 1;
-  await voiceMenu(new VoiceStore());
+  await show();
   p.outro("Done.");
   return 0;
 }
 
 async function menu(): Promise<number> {
   if (!(await start())) return 1;
-  const store = new VoiceStore();
-  await offerVoiceSetup(store);
+  const root = dataDir();
+  await offerVoiceSetup(new VoiceStore(root));
 
   const { agents, problems } = await loadAgents(AGENTS_DIR);
   for (const problem of problems) p.log.warn(`Skipped ${problem}`);
@@ -70,15 +74,25 @@ async function menu(): Promise<number> {
     return 0;
   }
 
+  const waiting = (await new ArticleStore(root).awaitingFeedback()).length;
+  const FEEDBACK = " feedback"; // The space keeps it apart from any folder name.
   const name = await p.select({
-    message: "Which agent?",
-    options: agents.map((a) => ({ value: a.name, label: a.title, hint: a.description })),
+    message: "What do you want to do?",
+    options: [
+      ...agents.map((a) => ({ value: a.name, label: a.title, hint: a.description })),
+      ...(waiting > 0 ? [{ value: FEEDBACK, label: "Give feedback on an article", hint: `${waiting} waiting` }] : []),
+    ],
   });
   if (p.isCancel(name)) {
     p.cancel("Cancelled.");
     return 0;
   }
-  return runAgent(agents.find((agent) => agent.name === name)!, store);
+  if (name === FEEDBACK) {
+    await giveFeedback(root);
+    p.outro("Done.");
+    return 0;
+  }
+  return runAgent(agents.find((agent) => agent.name === name)!, root);
 }
 
 async function main(): Promise<number> {
@@ -105,7 +119,11 @@ async function main(): Promise<number> {
     case "list":
       return list();
     case "voice":
-      return voice();
+      return screen(() => voiceMenu(new VoiceStore()));
+    case "feedback":
+      return screen(() => giveFeedback(dataDir()));
+    case "lessons":
+      return screen(() => manageLessons(dataDir()));
     case "doctor":
       return report(await checkClaude()) ? 0 : 1;
     default:

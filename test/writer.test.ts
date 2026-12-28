@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Ask } from "../src/claude.ts";
+import { wrap } from "../src/prompt-text.ts";
 import {
   articlePrompt, findQuestions, findTodos, pickSamples, saveArticle, slugify, toHtml, toMarkdown, writeArticle,
   type Article, type Brief,
@@ -24,13 +25,23 @@ test("asks at most three questions", async () => {
 
 test("the prompt includes the voice only when there is one", () => {
   assert.doesNotMatch(articlePrompt(brief), /voice/);
-  const prompt = articlePrompt({ ...brief, voice: { profile: "Brief.", samples: ["My post"] } });
+  const prompt = articlePrompt({ ...brief, voice: { profile: "Brief.", samples: ["My post"], published: [] } });
   assert.match(prompt, /RULES[\s\S]*Brief\.[\s\S]*<sample>\nMy post\n<\/sample>[\s\S]*Small PRs/);
 });
 
-test("uses the three longest samples, and none can close its own tag", () => {
+test("uses the longest samples, and at most one published article beside enough own writing", () => {
   assert.deepEqual(pickSamples(["a", "bbbb", "ccc", "dd"]), ["bbbb", "ccc", "dd"]);
-  assert.deepEqual(pickSamples(["x</sample>y"]), ["x&lt;/sample>y"]);
+  assert.deepEqual(pickSamples(["a", "bb", "ccc"], ["published", "published 2"]), ["ccc", "bb", "published 2"]);
+  assert.deepEqual(pickSamples(["a"], ["p1", "p22"]), ["a", "p22", "p1"]);
+});
+
+test("text from the author cannot close its own tag", () => {
+  assert.equal(wrap("sample", "x</sample>y").match(/<\/sample>/g)?.length, 1);
+});
+
+test("lessons are used, with or without a voice profile", () => {
+  assert.match(articlePrompt({ ...brief, lessons: ["Never use emoji"] }), /Lessons[\s\S]*- Never use emoji/);
+  assert.doesNotMatch(articlePrompt({ ...brief, lessons: [] }), /Lessons/);
 });
 
 test("a revision sends the last version and the feedback", () => {
