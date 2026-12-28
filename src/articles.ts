@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import type { CheckpointId, StatsEntry } from "./stats.ts";
 import type { Article, SavedArticle } from "./writer.ts";
 
 export interface Feedback {
@@ -22,6 +23,7 @@ export interface ArticleRecord {
   /** What was published, when it differs from the draft. */
   final?: string;
   feedback?: Feedback;
+  stats?: Partial<Record<CheckpointId, StatsEntry>>;
 }
 
 export class ArticleStore {

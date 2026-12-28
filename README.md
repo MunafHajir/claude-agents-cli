@@ -2,7 +2,7 @@
 
 A menu of ready-made agents for daily tasks, powered by your own [Claude Code](https://claude.com/claude-code).
 
-> **Status:** early development. It writes and learns from your feedback. Learning from Medium stats is next.
+> **Status:** early development. It writes, and learns from your feedback and Medium stats.
 
 ## Agents
 
@@ -35,6 +35,7 @@ To run it as `agents` from any folder, also run `npm link`.
 | `agents` | Choose an agent from the menu |
 | `agents list` | List the available agents |
 | `agents feedback` | Say what you changed in an article, so it learns |
+| `agents stats` | Enter Medium stats and see what works |
 | `agents lessons` | See or remove what it has learned |
 | `agents voice` | Create or update your voice profile |
 | `agents doctor` | Check that Claude Code is ready |
@@ -50,6 +51,12 @@ Your writing and profile stay in `~/.claude-agents-cli/voice`, outside this repo
 After you publish, run `agents feedback`. Paste your final version, score how much the draft sounded like you, and say what felt wrong. Claude compares the two and suggests lessons, such as "End on the last point, without a summary". Only the ones you approve are saved, and every later article follows them.
 
 If you scored the draft 4 or 5, your final version is also kept as a writing sample. Lower-scored ones are not, because they would teach it a voice you said was not yours. Articles, lessons and scores stay in `~/.claude-agents-cli`.
+
+## Learning from stats
+
+The menu asks for an article's Medium numbers 7 to 13 days and 30 to 44 days after publishing, so articles are compared at the same age. You type them in from the story's stats page: this tool never signs in to Medium.
+
+Once five articles have numbers at the same age, `agents stats` can suggest what to try with titles, openings, topics, length and structure. You choose which to use. Stats never change your voice, and with so few articles they are hints, not proof.
 
 ## Add an agent
 
